@@ -1,0 +1,98 @@
+name: Update Project Brief Changelog
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  update-changelog:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Extract commit information
+      id: commit-info
+      run: |
+        AUTHOR_NAME=$(git log -1 --pretty=format:'%an')
+        AUTHOR_EMAIL=$(git log -1 --pretty=format:'%ae')
+        TIMESTAMP=$(git log -1 --pretty=format:'%ai')
+        COMMIT_MESSAGE=$(git log -1 --pretty=format:'%s')
+        COMMIT_HASH=$(git log -1 --pretty=format:'%h')
+        
+        echo "author_name=$AUTHOR_NAME" >> $GITHUB_OUTPUT
+        echo "author_email=$AUTHOR_EMAIL" >> $GITHUB_OUTPUT
+        echo "timestamp=$TIMESTAMP" >> $GITHUB_OUTPUT
+        echo "commit_message=$COMMIT_MESSAGE" >> $GITHUB_OUTPUT
+        echo "commit_hash=$COMMIT_HASH" >> $GITHUB_OUTPUT
+
+    - name: Update PROJECT_BRIEF.md with changelog
+      run: |
+        # Create changelog entry
+        CHANGELOG_ENTRY="### [${{ steps.commit-info.outputs.timestamp }}](https://github.com/${{ github.repository }}/commit/${{ steps.commit-info.outputs.commit_hash }})\n\n**Author:** ${{ steps.commit-info.outputs.author_name }} (${{ steps.commit-info.outputs.author_email }})\n\n**Commit:** ${{ steps.commit-info.outputs.commit_message }}\n\n---"
+
+        # Check if PROJECT_BRIEF.md exists
+        if [ ! -f "PROJECT_BRIEF.md" ]; then
+          echo "PROJECT_BRIEF.md not found. Creating new file..."
+          echo "# RiskLens — Project Brief\n\n## Automated Changelog\n\n$CHANGELOG_ENTRY" > PROJECT_BRIEF.md
+        else
+          # Check if ## Automated Changelog header exists
+          if ! grep -q "^## Automated Changelog" PROJECT_BRIEF.md; then
+            echo "Adding Automated Changelog header..."
+            echo -e "\n## Automated Changelog\n\n$CHANGELOG_ENTRY" >> PROJECT_BRIEF.md
+          else
+            echo "Appending to existing changelog..."
+            # Insert the new entry after the ## Automated Changelog header
+            awk -v entry="$CHANGELOG_ENTRY" '
+              /^## Automated Changelog/ { 
+                print; 
+                print; 
+                print entry; 
+                next 
+              } 
+              { print } 
+            ' PROJECT_BRIEF.md > PROJECT_BRIEF.md.tmp && mv PROJECT_BRIEF.md.tmp PROJECT_BRIEF.md
+          fi
+        fi
+
+    - name: Configure Git user
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "github-actions[bot]"
+
+    - name: Commit and push changes
+      run: |
+        # Check if there are changes to commit
+        if git diff --quiet PROJECT_BRIEF.md; then
+          echo "No changes to PROJECT_BRIEF.md"
+        else
+          git add PROJECT_BRIEF.md
+          git commit -m "docs: Update PROJECT_BRIEF.md with automated changelog entry
+
+- Author: ${{ steps.commit-info.outputs.author_name }}
+- Commit: ${{ steps.commit-info.outputs.commit_message }}
+- Timestamp: ${{ steps.commit-info.outputs.timestamp }}"
+- Hash: ${{ steps.commit-info.outputs.commit_hash }}
+
+[skip ci]"
+          git push
+        fi
+
+    - name: Summary
+      run: |
+        echo "## Changelog Update Summary 📝"
+        echo ""
+        echo "**Repository:** ${{ github.repository }}"
+        echo "**Commit:** ${{ steps.commit-info.outputs.commit_hash }}"
+        echo "**Author:** ${{ steps.commit-info.outputs.author_name }}"
+        echo "**Message:** ${{ steps.commit-info.outputs.commit_message }}"
+        echo "**Timestamp:** ${{ steps.commit-info.outputs.timestamp }}"
+        echo ""
+        echo "✅ PROJECT_BRIEF.md has been updated with the latest commit information."

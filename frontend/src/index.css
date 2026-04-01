@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Light theme variables */
+:root[data-theme='light'] {
+  /* Background colors */
+  --bg-void: #eef1f8;
+  --bg-base: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-raised: #f4f6fc;
+  
+  /* Semantic colors */
+  --gold: #9a7020;
+  --navy: #1a5098;
+  --navy2: #6aa0e0;
+  --green: #0a7a48;
+  --amber: #9a5800;
+  --red: #a02020;
+  
+  /* Text colors */
+  --text-1: #0d1829;
+  --text-2: #4a5878;
+  --text-3: #8a96b0;
+  --text-4: #1e2d45;
+  
+  /* Glows - none in light mode */
+  --glow-gold: none;
+  --glow-red: none;
+  --glow-green: none;
+  --glow-amber: none;
+  --glow-navy: none;
+}
+
+/* Dark theme variables */
+:root[data-theme='dark'] {
+  /* Background colors */
+  --bg-void: #04060d;
+  --bg-base: #080d1a;
+  --bg-surface: #0d1425;
+  --bg-raised: #111b30;
+  
+  /* Border colors */
+  --border-1: #141e35;
+  --border-2: #1c2a45;
+  
+  /* Semantic colors */
+  --gold: #c9a455;
+  --navy: #3a72b8;
+  --navy2: #6aa0e0;
+  --green: #2db876;
+  --amber: #d4880e;
+  --red: #c43838;
+  
+  /* Text colors */
+  --text-1: #e8edf5;
+  --text-2: #7a8ba8;
+  --text-3: #3d4f6a;
+  --text-4: #1e2d45;
+  
+  /* Dark mode glow system */
+  --glow-gold: 0 0 22px rgba(201,164,85,.22), 0 0 50px rgba(201,164,85,.09);
+  --glow-red: 0 0 22px rgba(196,56,56,.22), 0 0 50px rgba(196,56,56,.09);
+  --glow-green: 0 0 22px rgba(45,184,118,.22), 0 0 50px rgba(45,184,118,.09);
+  --glow-amber: 0 0 22px rgba(212,136,14,.22), 0 0 50px rgba(212,136,14,.09);
+  --glow-navy: 0 0 22px rgba(58,114,184,.22), 0 0 50px rgba(58,114,184,.09);
+}
+
+/* Base styles */
+body {
+  background-color: var(--bg-void);
+  font-family: 'Sora', sans-serif;
+}
+
+/* Utility classes for theme transitions */
+* {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}

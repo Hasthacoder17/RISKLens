@@ -1,0 +1,53 @@
+# Build outputs
+target/
+build/
+out/
+dist/
+
+# IDE files
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Project specific
+.claude/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Dependencies (if not using Maven wrapper)
+node_modules/
+
+# Frontend build
+frontend/dist/
+frontend/build/
+
+# Test coverage
+coverage/
+.jacoco/
+
+# Maven specific
+.mvn/
+!.mvn/wrapper/
+
+# Gradle specific
+.gradle/
+!gradle/wrapper/
