@@ -8,6 +8,7 @@ import com.risklens.entity.User;
 import com.risklens.repository.HoldingRepository;
 import com.risklens.repository.PortfolioRepository;
 import com.risklens.repository.UserRepository;
+import com.risklens.service.RiskCalculationService.HoldingWeight;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,12 +44,11 @@ public class PortfolioService {
                 return createEmptyPortfolioResponse();
             }
 
-            // Fetch current prices and calculate metrics
+            // Step 1: Fetch current prices to compute NAV
+            // Collect HoldingWeight records for weighted VaR calculation
+            List<HoldingWeight> holdingWeights = new ArrayList<>();
             List<PortfolioMetricsResponse.HoldingMetrics> holdingMetrics = new ArrayList<>();
-            BigDecimal totalPortfolioValue = BigDecimal.ZERO;
-            List<BigDecimal> weights = new ArrayList<>();
             List<BigDecimal> betas = new ArrayList<>();
-            List<Double> portfolioReturns = new ArrayList<>();
 
             // Get S&P 500 data for beta calculation
             MarketDataResponse sp500Data = marketDataService.fetchHistoricalPrices("^GSPC");
@@ -61,30 +61,23 @@ public class PortfolioService {
                     continue;
                 }
 
-                BigDecimal marketValue = BigDecimal.valueOf(currentPrice)
-                        .multiply(BigDecimal.valueOf(holding.getQuantity()));
-                
-                // Get historical data for risk calculations
+                // Collect weighted return data for portfolio VaR
+                holdingWeights.add(new HoldingWeight(
+                        holding.getTicker(),
+                        holding.getQuantity(),
+                        currentPrice
+                ));
+
+                // Get historical data for beta calculation
                 MarketDataResponse historicalData = marketDataService.fetchHistoricalPrices(holding.getTicker());
                 List<Double> assetReturns = riskCalculationService.calculateReturns(historicalData.getPrices());
-                
+
                 // Calculate beta
                 BigDecimal beta = riskCalculationService.calculateBeta(assetReturns, sp500Returns);
-                
-                // Add to portfolio returns (weighted)
-                if (!portfolioReturns.isEmpty() || assetReturns.size() > 0) {
-                    if (portfolioReturns.isEmpty()) {
-                        portfolioReturns = assetReturns;
-                    } else {
-                        // Simple combination of returns for now
-                        for (int i = 0; i < Math.min(portfolioReturns.size(), assetReturns.size()); i++) {
-                            portfolioReturns.set(i, (portfolioReturns.get(i) + assetReturns.get(i)) / 2);
-                        }
-                    }
-                }
 
-                totalPortfolioValue = totalPortfolioValue.add(marketValue);
-                
+                BigDecimal marketValue = BigDecimal.valueOf(currentPrice)
+                        .multiply(BigDecimal.valueOf(holding.getQuantity()));
+
                 PortfolioMetricsResponse.HoldingMetrics metrics = new PortfolioMetricsResponse.HoldingMetrics(
                     holding.getTicker(),
                     holding.getQuantity(),
@@ -94,27 +87,36 @@ public class PortfolioService {
                     BigDecimal.ZERO, // Will calculate after total value is known
                     beta
                 );
-                
+
                 holdingMetrics.add(metrics);
                 betas.add(beta);
             }
 
-            // Calculate weights
+            if (holdingWeights.isEmpty()) {
+                return createEmptyPortfolioResponse();
+            }
+
+            // Step 2: Calculate NAV-weighted portfolio returns (true weighted Historical Simulation)
+            List<Double> portfolioReturns = riskCalculationService.calculateWeightedPortfolioReturns(holdingWeights);
+
+            BigDecimal totalPortfolioValue = holdingMetrics.stream()
+                    .map(PortfolioMetricsResponse.HoldingMetrics::getMarketValue)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            // Step 3: Calculate VaR from weighted portfolio returns
+            BigDecimal dailyVar = riskCalculationService.calculateHistoricalVaR(portfolioReturns);
+
+            // Step 4: Calculate Sharpe Ratio from weighted portfolio returns
+            BigDecimal sharpeRatio = riskCalculationService.calculateSharpeRatio(portfolioReturns);
+
+            // Step 5: Calculate portfolio beta using NAV weights
+            List<BigDecimal> weights = new ArrayList<>();
             for (PortfolioMetricsResponse.HoldingMetrics metrics : holdingMetrics) {
                 BigDecimal weight = metrics.getMarketValue().divide(totalPortfolioValue, 4, RoundingMode.HALF_UP);
                 metrics.setWeight(weight);
                 weights.add(weight);
             }
 
-            // Calculate portfolio metrics
-            BigDecimal dailyVar = portfolioReturns.isEmpty() ? 
-                    BigDecimal.ZERO : 
-                    riskCalculationService.calculateHistoricalVaR(portfolioReturns);
-            
-            BigDecimal sharpeRatio = portfolioReturns.isEmpty() ? 
-                    BigDecimal.ZERO : 
-                    riskCalculationService.calculateSharpeRatio(portfolioReturns);
-            
             BigDecimal portfolioBeta = riskCalculationService.calculatePortfolioBeta(weights, betas);
             
             String riskLevel = riskCalculationService.classifyRiskLevel(dailyVar, totalPortfolioValue);
